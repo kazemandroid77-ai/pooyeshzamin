@@ -136,8 +136,7 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish v1.9.1 as the latest GitHub Release
-        if: steps.release.outputs.exists == 'false'
+      - name: Publish or refresh v1.9.1 as the latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           repository: kazemandroid77-ai/pooyeshzamin
@@ -147,6 +146,7 @@ jobs:
           draft: false
           prerelease: false
           make_latest: true
+          overwrite_files: true
           body_path: release-bundle/RELEASE_NOTES.md
           files: |
             release-bundle/pooyesh-admin-1.9.1.apk
