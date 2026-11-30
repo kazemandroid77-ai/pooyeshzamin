@@ -34,7 +34,7 @@ jobs:
           path: source
           persist-credentials: false
 
-      - name: Download successful v1.9.2 build artifact
+      - name: Download completed and verified v1.9.2 build artifact
         uses: actions/download-artifact@v4
         with:
           name: PooyeshZamin-1.9.2-Installers
