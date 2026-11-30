@@ -1,5 +1,6 @@
 name: Publish Pooyesh Zamin 1.9.1 Release and verify OTA
 run-name: Publish Pooyesh Zamin v1.9.1 and verify Android OTA
+# Release inputs are pinned to the successful build run and merged canonical source commit.
 
 on:
   push:
