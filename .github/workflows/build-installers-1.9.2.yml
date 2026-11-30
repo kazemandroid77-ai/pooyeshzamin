@@ -16,7 +16,7 @@ on:
       source_sha:
         description: Exact commit in ModernOutlook/pooyeshzamin main
         required: true
-        default: 4fa86eef1a6385a6466acc9c6e1701e465bdd282
+        default: b395a0a6f3d6dc4f487b952b605c42ad8530e1ab
         type: string
 
 permissions:
@@ -28,7 +28,7 @@ concurrency:
 
 env:
   RELEASE_VERSION: ${{ inputs.version || '1.9.2' }}
-  SOURCE_SHA: ${{ inputs.source_sha || '4fa86eef1a6385a6466acc9c6e1701e465bdd282' }}
+  SOURCE_SHA: ${{ inputs.source_sha || 'b395a0a6f3d6dc4f487b952b605c42ad8530e1ab' }}
 
 jobs:
   validate:
