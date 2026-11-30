@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ModernOutlook/pooyeshzamin
-          ref: 9087ba111fe22362ee815a844537c84ef862e97a
+          ref: a4ef3e37304382a20b066f389629a25d8c3f6114
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           path: source
           persist-credentials: false
@@ -39,7 +39,7 @@ jobs:
           name: PooyeshZamin-1.9.1-Installers
           path: release-bundle
           repository: kazemandroid77-ai/pooyeshzamin
-          run-id: 46072881613
+          run-id: 46470101176
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validate installer set and SHA-256 manifest
@@ -59,7 +59,7 @@ jobs:
           test "$(find . -maxdepth 1 -name '*.apk' | wc -l)" -eq 3
           test "$(find . -maxdepth 1 -name '*.exe' | wc -l)" -eq 1
           grep -Fq 'versionName=1.9.1' BUILD_INFO.txt
-          grep -Fq 'sourceCommit=9087ba111fe22362ee815a844537c84ef862e97a' BUILD_INFO.txt
+          grep -Fq 'sourceCommit=a4ef3e37304382a20b066f389629a25d8c3f6114' BUILD_INFO.txt
           grep -Fq 'version: 1.9.1' latest.yml
           sha256sum --check SHA256SUMS.txt
           echo "All four installers, Windows updater metadata and SHA-256 manifest verified."
