@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - content/negahesh-novin/current.html
-      - .github/workflows/publish-negahesh-novin-html.yml
   workflow_dispatch:
 
 permissions:
@@ -38,13 +37,13 @@ jobs:
           const fs = require('node:fs');
           const html = fs.readFileSync('content/negahesh-novin/current.html', 'utf8');
           if (html.length > 250000) throw new Error('HTML exceeds the API limit of 250,000 characters.');
-          if (!/^\\s*<!doctype\\s+html/i.test(html)) throw new Error('A complete HTML5 document beginning with <!doctype html> is required.');
-          if (!/<html\\b[^>]*\\blang\\s*=\\s*["']fa["']/i.test(html)) throw new Error('The document must declare lang="fa".');
-          if (!/<html\\b[^>]*\\bdir\\s*=\\s*["']rtl["']/i.test(html)) throw new Error('The document must declare dir="rtl".');
-          if (!/<head\\b/i.test(html) || !/<body\\b/i.test(html)) throw new Error('A complete HTML document with head and body is required.');
-          const title = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]
+          if (!/^\s*<!doctype\s+html/i.test(html)) throw new Error('A complete HTML5 document beginning with <!doctype html> is required.');
+          if (!/<html\b[^>]*\blang\s*=\s*["']fa["']/i.test(html)) throw new Error('The document must declare lang="fa".');
+          if (!/<html\b[^>]*\bdir\s*=\s*["']rtl["']/i.test(html)) throw new Error('The document must declare dir="rtl".');
+          if (!/<head\b/i.test(html) || !/<body\b/i.test(html)) throw new Error('A complete HTML document with head and body is required.');
+          const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]
             ?.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').trim()
-            || html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1]
+            || html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
             ?.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').trim();
           if (!title) throw new Error('Add a meaningful <title> or <h1> to the HTML document.');
           if (title.length > 160) throw new Error('The extracted title exceeds 160 characters.');
@@ -68,12 +67,12 @@ jobs:
             echo "Repository secret PZ_CONTENT_PUBLISH_TOKEN is not configured." >&2
             exit 1
           fi
-          response="$(curl --fail-with-body --silent --show-error \\
-            --retry 2 --retry-delay 2 \\
-            -X POST "https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/content/showcase" \\
-            -H "Authorization: Bearer ${PZ_CONTENT_PUBLISH_TOKEN}" \\
-            -H "Content-Type: application/json" \\
-            -H "Idempotency-Key: ${IDEMPOTENCY_KEY}" \\
+          response="$(curl --fail-with-body --silent --show-error \
+            --retry 2 --retry-delay 2 \
+            -X POST "https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/content/showcase" \
+            -H "Authorization: Bearer ${PZ_CONTENT_PUBLISH_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ${IDEMPOTENCY_KEY}" \
             --data-binary @/tmp/showcase-payload.json)"
           echo "$response" | jq .
           jq -e '.ok == true and (.contentId | type == "string" and length > 0)' <<< "$response" >/dev/null
