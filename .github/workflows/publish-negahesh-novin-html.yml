@@ -1,0 +1,84 @@
+name: Publish Negahesh Novin HTML
+run-name: Publish Negahesh Novin from ${{ github.sha }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - content/negahesh-novin/current.html
+      - .github/workflows/publish-negahesh-novin-html.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: negahesh-novin-content-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Validate and publish HTML edition
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout publishing repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate the HTML brochure
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="content/negahesh-novin/current.html"
+          test -s "$FILE" || { echo "HTML file is missing or empty: $FILE" >&2; exit 1; }
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('content/negahesh-novin/current.html', 'utf8');
+          if (html.length > 250000) throw new Error('HTML exceeds the API limit of 250,000 characters.');
+          if (!/^\\s*<!doctype\\s+html/i.test(html)) throw new Error('A complete HTML5 document beginning with <!doctype html> is required.');
+          if (!/<html\\b[^>]*\\blang\\s*=\\s*["']fa["']/i.test(html)) throw new Error('The document must declare lang="fa".');
+          if (!/<html\\b[^>]*\\bdir\\s*=\\s*["']rtl["']/i.test(html)) throw new Error('The document must declare dir="rtl".');
+          if (!/<head\\b/i.test(html) || !/<body\\b/i.test(html)) throw new Error('A complete HTML document with head and body is required.');
+          const title = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]
+            ?.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').trim()
+            || html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1]
+            ?.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').trim();
+          if (!title) throw new Error('Add a meaningful <title> or <h1> to the HTML document.');
+          if (title.length > 160) throw new Error('The extracted title exceeds 160 characters.');
+          fs.writeFileSync('/tmp/showcase-payload.json', JSON.stringify({
+            title,
+            source: 'GitHub Actions · kazemandroid77-ai',
+            html
+          }));
+          console.log('HTML validation passed. The original HTML will be published without modification.');
+          NODE
+
+      - name: Publish edition and archive the previous active edition
+        id: publish
+        env:
+          PZ_CONTENT_PUBLISH_TOKEN: ${{ secrets.PZ_CONTENT_PUBLISH_TOKEN }}
+          IDEMPOTENCY_KEY: negahesh-${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PZ_CONTENT_PUBLISH_TOKEN:-}" ]]; then
+            echo "Repository secret PZ_CONTENT_PUBLISH_TOKEN is not configured." >&2
+            exit 1
+          fi
+          response="$(curl --fail-with-body --silent --show-error \\
+            --retry 2 --retry-delay 2 \\
+            -X POST "https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/content/showcase" \\
+            -H "Authorization: Bearer ${PZ_CONTENT_PUBLISH_TOKEN}" \\
+            -H "Content-Type: application/json" \\
+            -H "Idempotency-Key: ${IDEMPOTENCY_KEY}" \\
+            --data-binary @/tmp/showcase-payload.json)"
+          echo "$response" | jq .
+          jq -e '.ok == true and (.contentId | type == "string" and length > 0)' <<< "$response" >/dev/null
+          {
+            echo "content_id=$(jq -r '.contentId' <<< "$response")"
+            echo "idempotent=$(jq -r '.idempotent' <<< "$response")"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publication confirmed by the API. Previous active edition is archived by the server."
