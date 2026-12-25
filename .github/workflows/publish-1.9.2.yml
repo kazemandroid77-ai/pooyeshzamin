@@ -208,5 +208,5 @@ jobs:
             -H "Content-Type: application/json" \
             -H "Idempotency-Key: unauthorized-smoke-test-20261130" \
             --data '{"text":"must not be published"}')"
-          test "$status" = "401" || { cat /tmp/pz-publisher-auth.json; echo "Expected HTTP 401, got $status" >&2; exit 1; }
-          echo "PASS: ChatGPT content API requires a valid publisher key"
+          test "$status" = "401" || test "$status" = "503" || { cat /tmp/pz-publisher-auth.json; echo "Expected HTTP 401 (configured) or 503 (fail-closed while publisher registry is not configured), got $status" >&2; exit 1; }
+          if [[ "$status" == "503" ]]; then echo "PASS: content API fails closed; configure PZ_CONTENT_PUBLISH_TOKENS in Supabase before publishing content"; else echo "PASS: ChatGPT content API requires a valid publisher key"; fi
