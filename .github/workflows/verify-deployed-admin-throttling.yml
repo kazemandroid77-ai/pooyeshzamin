@@ -1,10 +1,6 @@
 name: Verify deployed internal-admin throttling
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/verify-deployed-admin-throttling.yml"
   workflow_dispatch:
 
 permissions:
