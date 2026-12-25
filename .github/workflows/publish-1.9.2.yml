@@ -72,7 +72,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const crypto = require('node:crypto');
-          const base = 'https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/android/ota?name=';
+          const base = 'https://xuztzwprmswemmutgnvf.supabase.co/functions/v1/android-ota?name=';
           const sourceRoot = 'source/apps';
           const runtime = fs.readFileSync('source/apps/shared/android-ota.js', 'utf8');
           const x = runtime.match(/\bx:\s*"([^"]+)"/)?.[1];
@@ -189,7 +189,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          api="https://pooyeshzamin-api.pooyesh-zamin.workers.dev"
+          api="https://xuztzwprmswemmutgnvf.supabase.co/functions/v1/android-ota"
           for app in admin patrol subscriber; do
             payload="$(curl --fail-with-body --silent --show-error --retry 5 --retry-delay 2 "$api/api/releases/latest?app=$app")"
             jq -e --arg app "$app" --arg tag "v1.9.2" '
@@ -204,7 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           status="$(curl --silent --show-error -o /tmp/pz-publisher-auth.json -w '%{http_code}' \
-            -X POST "https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/content/showcase" \
+            -X POST "https://xuztzwprmswemmutgnvf.supabase.co/functions/v1/content-api/api/content/showcase" \
             -H "Content-Type: application/json" \
             -H "Idempotency-Key: unauthorized-smoke-test-20261130" \
             --data '{"text":"must not be published"}')"
