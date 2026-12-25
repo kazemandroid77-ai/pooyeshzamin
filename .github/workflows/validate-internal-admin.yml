@@ -11,7 +11,7 @@ on:
       source_ref:
         description: "Branch, tag, or commit in ModernOutlook/pooyeshzamin"
         required: false
-        default: "fix/internal-admin-shared-rate-limiter"
+        default: "main"
         type: string
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
         with:
           repository: ModernOutlook/pooyeshzamin
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
-          ref: ${{ inputs.source_ref || 'fix/internal-admin-shared-rate-limiter' }}
+          ref: ${{ inputs.source_ref || 'main' }}
           path: source
           fetch-depth: 0
 
@@ -53,12 +53,14 @@ jobs:
         working-directory: source
         run: node scripts/validate-apps.mjs
 
-      - name: Check Worker and processor syntax
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check Supabase Edge Function sources
         working-directory: source
-        run: |
-          set -euo pipefail
-          node --check cloudflare/worker.js
-          node --check cloudflare/processor.js
+        run: deno check supabase/functions/auth-api/index.ts supabase/functions/operational-api/index.ts supabase/functions/content-api/index.ts supabase/functions/auth-health/index.ts
 
       - name: Upload source revision evidence
         if: always()
