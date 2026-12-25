@@ -3,10 +3,6 @@ run-name: Publish Pooyesh Zamin v1.9.2 and verify Android OTA
 # Release inputs are pinned to the successful build run and merged canonical source commit.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/publish-1.9.2.yml
   workflow_dispatch:
 
 permissions:
