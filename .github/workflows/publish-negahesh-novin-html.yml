@@ -69,7 +69,7 @@ jobs:
           fi
           response="$(curl --fail-with-body --silent --show-error \
             --retry 2 --retry-delay 2 \
-            -X POST "https://pooyeshzamin-api.pooyesh-zamin.workers.dev/api/content/showcase" \
+            -X POST "https://xuztzwprmswemmutgnvf.supabase.co/functions/v1/content-api/api/content/showcase" \
             -H "Authorization: Bearer ${PZ_CONTENT_PUBLISH_TOKEN}" \
             -H "Content-Type: application/json" \
             -H "Idempotency-Key: ${IDEMPOTENCY_KEY}" \
