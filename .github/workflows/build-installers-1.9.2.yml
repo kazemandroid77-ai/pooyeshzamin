@@ -1,5 +1,5 @@
 name: Build Pooyesh Zamin 2.0.1 installers
-run-name: Build Pooyesh Zamin ${{ inputs.version || '1.9.2' }} installers
+run-name: Build Pooyesh Zamin ${{ inputs.version || '2.0.1' }} installers
 
 on:
   workflow_dispatch:
@@ -7,24 +7,24 @@ on:
       version:
         description: Release version (MAJOR.MINOR.PATCH)
         required: true
-        default: 1.9.2
+        default: 2.0.1
         type: string
       source_sha:
         description: Exact commit in ModernOutlook/pooyeshzamin main
         required: true
-        default: f92f95cc59ef76ee7301cfda7ae76b57b92cf3b6
+        default: 11600963b341e0f47d344e3b9ae962a86c945f34
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: pooyeshzamin-installers-${{ inputs.version || '1.9.2' }}
+  group: pooyeshzamin-installers-${{ inputs.version || '2.0.1' }}
   cancel-in-progress: false
 
 env:
-  RELEASE_VERSION: ${{ inputs.version || '1.9.2' }}
-  SOURCE_SHA: ${{ inputs.source_sha || 'f92f95cc59ef76ee7301cfda7ae76b57b92cf3b6' }}
+  RELEASE_VERSION: ${{ inputs.version || '2.0.1' }}
+  SOURCE_SHA: ${{ inputs.source_sha || '11600963b341e0f47d344e3b9ae962a86c945f34' }}
 
 jobs:
   validate:
