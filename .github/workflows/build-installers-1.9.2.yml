@@ -28,7 +28,7 @@ jobs:
       version_code: ${{ steps.version.outputs.version_code }}
       source_sha: ${{ steps.source.outputs.source_sha }}
     steps:
-      - name: Validate requested source SHA and version
+      - name: Validate requested release version
         shell: bash
         run: |
           set -euo pipefail
