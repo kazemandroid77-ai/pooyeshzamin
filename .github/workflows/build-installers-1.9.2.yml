@@ -1,11 +1,7 @@
-name: Build Pooyesh Zamin 1.9.2 installers
+name: Build Pooyesh Zamin 2.0.1 installers
 run-name: Build Pooyesh Zamin ${{ inputs.version || '1.9.2' }} installers
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/build-installers-1.9.2.yml
   workflow_dispatch:
     inputs:
       version:
