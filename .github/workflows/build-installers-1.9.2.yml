@@ -9,11 +9,6 @@ on:
         required: true
         default: 2.0.1
         type: string
-      source_sha:
-        description: Exact commit in ModernOutlook/pooyeshzamin main
-        required: true
-        default: 11600963b341e0f47d344e3b9ae962a86c945f34
-        type: string
 
 permissions:
   contents: read
@@ -24,7 +19,6 @@ concurrency:
 
 env:
   RELEASE_VERSION: ${{ inputs.version || '2.0.1' }}
-  SOURCE_SHA: ${{ inputs.source_sha || '11600963b341e0f47d344e3b9ae962a86c945f34' }}
 
 jobs:
   validate:
@@ -32,12 +26,12 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version_code: ${{ steps.version.outputs.version_code }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
     steps:
       - name: Validate requested source SHA and version
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid source SHA" >&2; exit 1; }
           [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
             echo "Version must be strict MAJOR.MINOR.PATCH" >&2; exit 1;
           }
@@ -46,20 +40,24 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ModernOutlook/pooyeshzamin
-          ref: ${{ env.SOURCE_SHA }}
+          ref: main
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: true
           path: source
           fetch-depth: 0
 
-      - name: Verify source is merged into canonical main
+      - name: Resolve latest canonical main commit
+        id: source
         working-directory: source
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git fetch origin main --no-tags
-          git merge-base --is-ancestor "$SOURCE_SHA" FETCH_HEAD
+          git checkout --detach FETCH_HEAD
+          source_sha="$(git rev-parse HEAD)"
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "Building canonical main commit: $source_sha"
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
@@ -105,7 +103,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ModernOutlook/pooyeshzamin
-          ref: ${{ env.SOURCE_SHA }}
+          ref: ${{ needs.validate.outputs.source_sha }}
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: true
           path: source
@@ -214,7 +212,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ModernOutlook/pooyeshzamin
-          ref: ${{ env.SOURCE_SHA }}
+          ref: ${{ needs.validate.outputs.source_sha }}
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: true
           path: source
@@ -300,7 +298,7 @@ jobs:
           versionName=$RELEASE_VERSION
           versionCode=$VERSION_CODE
           sourceRepository=ModernOutlook/pooyeshzamin
-          sourceCommit=$SOURCE_SHA
+          sourceCommit=${{ needs.validate.outputs.source_sha }}
           workflowRepository=kazemandroid77-ai/pooyeshzamin
           workflowRunId=$WORKFLOW_RUN_ID
           EOF
