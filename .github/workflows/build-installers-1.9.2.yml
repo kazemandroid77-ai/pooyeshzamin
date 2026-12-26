@@ -193,7 +193,7 @@ jobs:
             grep -Fq "versionCode='$VERSION_CODE'" <<< "$badging"
             grep -Fq "versionName='$RELEASE_VERSION'" <<< "$badging"
             cert="$("$signer" verify --print-certs "$apk" 2>&1 | sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]+).*/\1/p' | head -n 1 | tr '[:lower:]' '[:upper:]')"
-            test "$cert" = "86F196E7E3445F064E71A58E3C9260053C1415A4A31B3EFF38448E385E2B5FFE" || {
+            test "$cert" = "3EE4837EB1A32595283DF500E8163223D4FD5E6D9120BD24516D0F1EAD235C98" || {
               echo "Unexpected release certificate for $app: $cert" >&2; exit 1;
             }
             unzip -p "$apk" assets/public/shared/android-ota.js | grep -Fq "checkForUpdates"
