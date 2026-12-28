@@ -1,5 +1,5 @@
-name: Build Pooyesh Zamin 1.9.3 installers
-run-name: Build Pooyesh Zamin ${{ inputs.version || '1.9.3' }} installers
+name: Build Pooyesh Zamin 2.0.1 installers
+run-name: Build Pooyesh Zamin ${{ inputs.version || '2.0.1' }} installers
 
 on:
   workflow_dispatch:
@@ -7,18 +7,18 @@ on:
       version:
         description: Release version (MAJOR.MINOR.PATCH)
         required: true
-        default: 1.9.3
+        default: 2.0.1
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: pooyeshzamin-installers-${{ inputs.version || '1.9.3' }}
+  group: pooyeshzamin-installers-${{ inputs.version || '2.0.1' }}
   cancel-in-progress: false
 
 env:
-  RELEASE_VERSION: ${{ inputs.version || '1.9.3' }}
+  RELEASE_VERSION: ${{ inputs.version || '2.0.1' }}
 
 jobs:
   validate:
