@@ -11,7 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: pooyeshzamin-installers-${{ inputs.version || '2.0.1' }}
@@ -322,3 +322,76 @@ jobs:
           path: bundle/*
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish verified installers to GitHub Release
+    needs: [validate, android, windows, bundle]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download complete verified installer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: PooyeshZamin-${{ env.RELEASE_VERSION }}-Installers
+          path: release-assets
+
+      - name: Verify release payload and prevent duplicate version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          cd release-assets
+          for file in "pooyesh-admin-${RELEASE_VERSION}.apk" "pooyesh-patrol-${RELEASE_VERSION}.apk" "pooyesh-subscriber-${RELEASE_VERSION}.apk" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe.blockmap" latest.yml BUILD_INFO.txt SHA256SUMS.txt RELEASE_NOTES.md; do
+            test -s "$file" || { echo "Missing release asset: $file" >&2; exit 1; }
+          done
+          test "$(find . -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 3
+          test "$(find . -maxdepth 1 -type f -name '*.exe' | wc -l)" -eq 1
+          gh auth status
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists; refusing to overwrite or republish it." >&2
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+
+      - name: Create versioned GitHub Release and upload installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          gh release create "$tag" \
+            "release-assets/pooyesh-admin-${RELEASE_VERSION}.apk" \
+            "release-assets/pooyesh-patrol-${RELEASE_VERSION}.apk" \
+            "release-assets/pooyesh-subscriber-${RELEASE_VERSION}.apk" \
+            "release-assets/PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe" \
+            "release-assets/PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe.blockmap" \
+            "release-assets/latest.yml" \
+            "release-assets/BUILD_INFO.txt" \
+            "release-assets/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "پویش زمین ${RELEASE_VERSION}" \
+            --notes-file "release-assets/RELEASE_NOTES.md" \
+            --target "$GITHUB_SHA" \
+            --latest
+
+      - name: Verify published GitHub Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          count="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')"
+          test "$count" -eq 8 || {
+            echo "Expected 8 release assets, found $count" >&2
+            exit 1
+          }
+          echo "Successfully published and verified https://github.com/${GITHUB_REPOSITORY}/releases/tag/$tag"
+
