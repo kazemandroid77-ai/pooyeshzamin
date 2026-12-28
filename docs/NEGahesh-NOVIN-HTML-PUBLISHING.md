@@ -1,40 +1,39 @@
-# انتشار خودکار محتوای نگرش نوین
+# انتشار محتوای نگرش نوین
 
-## مسیر فایل ورودی
+این مخزن برای ساخت و انتشار نسخه‌های نصب پویش زمین استفاده می‌شود. محتوای نگرش نوین از مسیر API اختصاصی Supabase منتشر می‌شود؛ این سند فقط راهنمای اتصال مخزن انتشار به فرایند محتوای اصلی است.
 
-فقط فایل زیر را در شاخه `main` جایگزین یا بارگذاری کنید:
+## مرجع فنی
 
-`content/negahesh-novin/current.html`
+مستند کامل و قرارداد OpenAPI در مخزن اصلی قرار دارند:
+- \`ModernOutlook/pooyeshzamin/docs/CHATGPT-CONTENT-PUBLISHING.md\`
+- \`ModernOutlook/pooyeshzamin/docs/chatgpt-content-publisher.openapi.yaml\`
 
-با هر commit که این فایل را تغییر دهد، گردش‌کار `Publish Negahesh Novin HTML` به‌صورت خودکار اجرا می‌شود. اجرای دستی نیز از بخش Actions امکان‌پذیر است؛ در آن حالت باید فایل فوق از قبل در شاخه باشد.
+Endpoint انتشار:
+\`POST https://xuztzwprmswemmutgnvf.supabase.co/functions/v1/content-api/api/content/showcase\`
 
-## قالب فایل
+## Secret ناشر
 
-فایل باید یک سند کامل HTML5 و فارسی/راست‌چین باشد:
-- شروع با `<!doctype html>`
-- تگ ریشه `<html lang="fa" dir="rtl">`
-- دارای `<head>` و `<body>`
-- دارای `<title>` یا دست‌کم یک `<h1>` برای عنوان
-- حداکثر 250,000 کاراکتر
+توکن خام ناشر نباید در این مخزن، GitHub Actions Secretهای عمومی ساخت APK، فایل HTML یا commit ذخیره شود. رجیستری hashها در Supabase Edge Function Secret با نام \`PZ_CONTENT_PUBLISH_TOKENS\` نگهداری می‌شود.
 
-برای یکسان‌ماندن ظاهر بروشور آموزش شهروندی، فایل را با همان ساختار HTML/CSS، چیدمان، تایپوگرافی، رنگ‌بندی و شیوه درج تصاویر آن آماده کنید. گردش‌کار محتوای HTML را بازطراحی یا قالب‌بندی مجدد نمی‌کند؛ همان فایل را بدون تغییر منتشر می‌کند. HTML در پنل‌ها داخل iframe محدودشده نمایش داده می‌شود؛ به اجرای JavaScript در محتوای منتشرشده تکیه نکنید.
+قالب توکن:
+\`pzcp_<key-id>.<random-secret>\`
 
-## تنظیم یک‌باره Secret
+برای هر GPT/حساب ChatGPT یک شناسه و secret مستقل بسازید. فقط SHA-256 بخش random-secret در رجیستری Supabase ذخیره می‌شود. برای افزودن یا لغو دسترسی یک ناشر، همان Secret را در Supabase به‌روزرسانی کنید.
 
-در مخزن `kazemandroid77-ai/pooyeshzamin` به مسیر Settings → Secrets and variables → Actions → New repository secret بروید و Secret زیر را بسازید:
+## انتشار
 
-- Name: `PZ_CONTENT_PUBLISH_TOKEN`
-- Value: کلید Bearer ناشر با قالب `pzcp_<key-id>.<random-secret>`
+1. محتوای HTML فارسی و راست‌چین را آماده و پیش‌نمایش کنید.
+2. در ChatGPT Action، OpenAPI مخزن اصلی را وارد کنید و Bearer token همان ناشر را تنظیم کنید.
+3. پیش از هر انتشار تأیید صریح بگیرید و برای هر نسخه یک \`Idempotency-Key\` جدید بفرستید.
+4. پاسخ موفق باید \`ok: true\` و \`contentId\` معتبر داشته باشد.
+5. پس از انتشار، محتوای فعال و آرشیو را در هر سه پنل بررسی کنید.
 
-این کلید باید از قبل در رجیستری Worker با نام `PZ_CONTENT_PUBLISH_TOKENS` ثبت شده باشد؛ در آن رجیستری فقط SHA-256 بخش random-secret ذخیره می‌شود. کلید را در فایل مخزن، commit، یا گفتگو قرار ندهید. اگر هنوز کلید ناشر ساخته و در Worker ثبت نشده، ابتدا آن مرحله باید انجام شود؛ اتصال Cloudflare به‌تنهایی جای این کلید را نمی‌گیرد.
+## محدودیت‌ها
 
-## رفتار انتشار
+- حداکثر HTML: ۲۵۰٬۰۰۰ نویسه.
+- حداکثر متن ساده: ۴٬۰۰۰ نویسه.
+- حداکثر ۳ تلاش در دقیقه برای هر کلید.
+- سقف آرشیو: ۵۰۰۰ نسخه.
+- محتوای HTML در iframe محدودشده نمایش داده می‌شود؛ به اجرای JavaScript اتکا نکنید.
 
-- گردش‌کار فایل HTML را بررسی می‌کند و عنوان را از `<title>` یا `<h1>` استخراج می‌کند.
-- HTML اصلی بدون دست‌کاری در فیلد `html` به API ارسال می‌شود.
-- API نسخه فعال قبلی را به آرشیو منتقل و نسخه تازه را برای هر سه پنل فعال می‌کند.
-- کلید Idempotency از SHA همان commit ساخته می‌شود تا retry همان commit انتشار تکراری نسازد.
-- موفقیت فقط وقتی اعلام می‌شود که API مقدار `ok: true` و `contentId` معتبر برگرداند.
-
-صفحه اجراها:
-https://github.com/kazemandroid77-ai/pooyeshzamin/actions/workflows/publish-negahesh-novin-html.yml
+این فرایند به فایل‌های ساخت/انتشار APK یا Windows وابسته نیست و انتشار محتوا نباید به اجرای workflow نصب‌کننده‌ها گره بخورد.
