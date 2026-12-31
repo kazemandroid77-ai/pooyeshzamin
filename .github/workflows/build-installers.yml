@@ -389,7 +389,7 @@ jobs:
             "release-assets/BUILD_INFO.txt" \
             "release-assets/SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "پویش زمین ${RELEASE_VERSION} (${PZ_RELEASE_CHANNEL})" \\
+            --title "پویش زمین ${RELEASE_VERSION} (${PZ_RELEASE_CHANNEL})" \
             --notes-file "release-assets/RELEASE_NOTES.md" \
             --target "$GITHUB_SHA" \
             "${latest_args[@]}"
