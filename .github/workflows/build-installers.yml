@@ -9,6 +9,14 @@ on:
         required: true
         default: 2.0.1
         type: string
+      channel:
+        description: Release channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
 
 permissions:
   contents: write
@@ -19,6 +27,7 @@ concurrency:
 
 env:
   RELEASE_VERSION: ${{ inputs.version || '2.0.1' }}
+  PZ_RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
 
 jobs:
   validate:
@@ -155,11 +164,45 @@ jobs:
           chmod 600 "$RUNNER_TEMP/signing/pooyesh-release.jks"
           test -s "$RUNNER_TEMP/signing/pooyesh-release.jks"
 
+      - name: Prepare Firebase client configuration for all Android panels
+        shell: bash
+        env:
+          FIREBASE_ADMIN_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_ADMIN_JSON }}
+          FIREBASE_PATROL_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_PATROL_JSON }}
+          FIREBASE_SUBSCRIBER_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_SUBSCRIBER_JSON }}
+        run: |
+          set -euo pipefail
+          for name in FIREBASE_ADMIN_JSON FIREBASE_PATROL_JSON FIREBASE_SUBSCRIBER_JSON; do
+            test -n "${!name}" || { echo "Missing Firebase client config secret: ${name}" >&2; exit 1; }
+          done
+          root="$RUNNER_TEMP/firebase-config"
+          install -d -m 700 "$root/admin" "$root/patrol" "$root/subscriber"
+          printf '%s' "$FIREBASE_ADMIN_JSON" > "$root/admin/google-services.json"
+          printf '%s' "$FIREBASE_PATROL_JSON" > "$root/patrol/google-services.json"
+          printf '%s' "$FIREBASE_SUBSCRIBER_JSON" > "$root/subscriber/google-services.json"
+          chmod 600 "$root"/*/google-services.json
+          python3 - "$root" <<'PY'
+          import json,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          expected={"admin":"com.modernoutlook.pooyeshzamin.admin","patrol":"com.modernoutlook.pooyeshzamin.patrol","subscriber":"com.modernoutlook.pooyeshzamin.subscriber"}
+          project_ids=set()
+          for app,package in expected.items():
+              data=json.loads((root/app/"google-services.json").read_text())
+              project_ids.add(data.get("project_info",{}).get("project_id"))
+              packages={c.get("client_info",{}).get("android_client_info",{}).get("package_name") for c in data.get("client",[])}
+              if package not in packages: raise SystemExit(f"Firebase config for {app} does not match {package}")
+          if len(project_ids)!=1 or None in project_ids: raise SystemExit("All three Firebase configs must belong to the same Firebase project")
+          PY
+          echo "PZ_GOOGLE_SERVICES_DIR=$root" >> "$GITHUB_ENV"
+
       - name: Build all Android panels
         working-directory: source
         shell: bash
         env:
           PZ_STORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          PZ_ENABLE_FCM: "1"
+          PZ_GOOGLE_SERVICES_DIR: ${{ runner.temp }}/firebase-config
           PZ_KEY_ALIAS: ${{ secrets.APK_KEY_ALIAS }}
           PZ_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
         run: |
@@ -343,6 +386,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
+          if [[ "$PZ_RELEASE_CHANNEL" != "stable" ]]; then tag="$tag-$PZ_RELEASE_CHANNEL"; fi
           cd release-assets
           for file in "pooyesh-admin-${RELEASE_VERSION}.apk" "pooyesh-patrol-${RELEASE_VERSION}.apk" "pooyesh-subscriber-${RELEASE_VERSION}.apk" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe.blockmap" latest.yml BUILD_INFO.txt SHA256SUMS.txt RELEASE_NOTES.md; do
             test -s "$file" || { echo "Missing release asset: $file" >&2; exit 1; }
@@ -366,6 +410,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
+          if [[ "$PZ_RELEASE_CHANNEL" != "stable" ]]; then tag="$tag-$PZ_RELEASE_CHANNEL"; fi
+          latest_args=()
+          if [[ "$PZ_RELEASE_CHANNEL" == "stable" ]]; then latest_args+=(--latest); fi
           gh release create "$tag" \
             "release-assets/pooyesh-admin-${RELEASE_VERSION}.apk" \
             "release-assets/pooyesh-patrol-${RELEASE_VERSION}.apk" \
@@ -376,10 +423,28 @@ jobs:
             "release-assets/BUILD_INFO.txt" \
             "release-assets/SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "پویش زمین ${RELEASE_VERSION}" \
+            --title "پویش زمین ${RELEASE_VERSION} (${PZ_RELEASE_CHANNEL})" \
             --notes-file "release-assets/RELEASE_NOTES.md" \
             --target "$GITHUB_SHA" \
-            --latest
+            "${latest_args[@]}"
+
+      - name: Checkout canonical source for Supabase release publisher
+        uses: actions/checkout@v4
+        with:
+          repository: ModernOutlook/pooyeshzamin
+          ref: ${{ needs.validate.outputs.source_sha }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: source
+
+      - name: Publish installers to Supabase release registry and Storage
+        shell: bash
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          PZ_SOURCE_COMMIT: ${{ needs.validate.outputs.source_sha }}
+          PZ_RELEASE_CHANNEL: ${{ env.PZ_RELEASE_CHANNEL }}
+        run: |
+          set -euo pipefail
+          node source/scripts/supabase/publish-release-artifacts.mjs "$RELEASE_VERSION" "$GITHUB_WORKSPACE/release-assets"
 
       - name: Verify published GitHub Release assets
         shell: bash
@@ -388,6 +453,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
+          if [[ "$PZ_RELEASE_CHANNEL" != "stable" ]]; then tag="$tag-$PZ_RELEASE_CHANNEL"; fi
           count="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')"
           test "$count" -eq 8 || {
             echo "Expected 8 release assets, found $count" >&2
