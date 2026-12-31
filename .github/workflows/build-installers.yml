@@ -9,6 +9,14 @@ on:
         required: true
         default: 2.0.1
         type: string
+      channel:
+        description: Release channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
 
 permissions:
   contents: write
@@ -19,6 +27,7 @@ concurrency:
 
 env:
   RELEASE_VERSION: ${{ inputs.version || '2.0.1' }}
+  PZ_RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
 
 jobs:
   validate:
@@ -336,6 +345,24 @@ jobs:
           name: PooyeshZamin-${{ env.RELEASE_VERSION }}-Installers
           path: release-assets
 
+      - name: Checkout canonical source for Supabase release publisher
+        uses: actions/checkout@v4
+        with:
+          repository: ModernOutlook/pooyeshzamin
+          ref: ${{ needs.validate.outputs.source_sha }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: source
+
+      - name: Publish installers to Supabase release registry and Storage
+        shell: bash
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          PZ_SOURCE_COMMIT: ${{ needs.validate.outputs.source_sha }}
+          PZ_RELEASE_CHANNEL: ${{ env.PZ_RELEASE_CHANNEL }}
+        run: |
+          set -euo pipefail
+          node source/scripts/supabase/publish-release-artifacts.mjs "$RELEASE_VERSION" "$GITHUB_WORKSPACE/release-assets"
+
       - name: Verify release payload and prevent duplicate version
         shell: bash
         env:
@@ -343,6 +370,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
+          if [[ "$PZ_RELEASE_CHANNEL" != "stable" ]]; then tag="$tag-$PZ_RELEASE_CHANNEL"; fi
           cd release-assets
           for file in "pooyesh-admin-${RELEASE_VERSION}.apk" "pooyesh-patrol-${RELEASE_VERSION}.apk" "pooyesh-subscriber-${RELEASE_VERSION}.apk" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe" "PooyeshZamin-Admin-Setup-${RELEASE_VERSION}.exe.blockmap" latest.yml BUILD_INFO.txt SHA256SUMS.txt RELEASE_NOTES.md; do
             test -s "$file" || { echo "Missing release asset: $file" >&2; exit 1; }
